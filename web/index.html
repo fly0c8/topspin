@@ -9,6 +9,8 @@
   html, body { margin: 0; height: 100%; background: #0a0820; overflow: hidden; }
   #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 18px; text-align: center;
     font: 600 18px/1.4 system-ui, sans-serif; color: #bfe9ff; }
+  #load { z-index: 10; }
+  #load.ready { cursor: pointer; }
   #load b { font-size: 64px; letter-spacing: 2px; line-height: 1;
     background: linear-gradient(#fff6c8, #ffd23e, #ff8a1e, #e8352e, #a01a6a); background-clip: text; -webkit-background-clip: text; color: transparent; }
 </style>
@@ -24,7 +26,16 @@
     const file = await fetch("topspin.wasm");
     if (!file.ok) throw new Error("topspin.wasm: " + file.status);
     const { instance } = await WebAssembly.instantiate(await file.arrayBuffer(), go.importObject);
-    document.getElementById("load").remove();
+    // Browsers keep sound off until a click, tap or key press; a game controller does not count.
+    // So the game starts behind this screen, and the first click or key turns the sound on.
+    const load = document.getElementById("load");
+    load.classList.add("ready");
+    msg.textContent = "Click or press any key to play";
+    const start = () => {
+      for (const e of ["pointerup", "keyup", "touchend"]) document.removeEventListener(e, start);
+      load.remove();
+    };
+    for (const e of ["pointerup", "keyup", "touchend"]) document.addEventListener(e, start);
     await go.run(instance);
   } catch (e) {
     console.error(e);
