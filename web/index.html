@@ -11,12 +11,13 @@
     font: 600 18px/1.4 system-ui, sans-serif; color: #bfe9ff; }
   #load { z-index: 10; }
   #load.ready { cursor: pointer; }
+  #load small { font-size: 13px; font-weight: 400; opacity: 0.6; }
   #load b { font-size: 64px; letter-spacing: 2px; line-height: 1;
     background: linear-gradient(#fff6c8, #ffd23e, #ff8a1e, #e8352e, #a01a6a); background-clip: text; -webkit-background-clip: text; color: transparent; }
 </style>
 </head>
 <body>
-<div id="load"><b>TOPSPIN</b><span id="msg">Loading&hellip;</span></div>
+<div id="load"><b>TOPSPIN</b><span id="msg">Loading&hellip;</span><small>&copy; 2026 ZeroC8</small></div>
 <script src="wasm_exec.js"></script>
 <script>
 (async () => {

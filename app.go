@@ -749,6 +749,7 @@ func (a *App) drawTitle() {
 		msg, c = strconv.Itoa(n)+" CONTROLLERS READY", draw.Hex(0x9cff9c)
 	}
 	u.Label(draw.Sport, msg, u.W/2, u.H-118, 18, 0.5, c)
+	u.Label(draw.Pixel, "\u00a9 2026 ZEROC8", u.W-18, 16, 12, 1, draw.Hex(0xbfe9ff).Alpha(0.8))
 	a.scroller()
 }
 
