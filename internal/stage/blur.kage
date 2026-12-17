@@ -1,0 +1,19 @@
+//kage:unit pixels
+
+package main
+
+var Dir vec2
+
+func at(p vec2) vec3 {
+	o := imageSrc0Origin()
+	return imageSrc0At(clamp(p, o+0.5, o+imageSrc0Size()-0.5)).rgb
+}
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	c := at(src) * 0.204
+	c += (at(src+Dir) + at(src-Dir)) * 0.180
+	c += (at(src+Dir*2) + at(src-Dir*2)) * 0.124
+	c += (at(src+Dir*3) + at(src-Dir*3)) * 0.066
+	c += (at(src+Dir*4) + at(src-Dir*4)) * 0.028
+	return vec4(c, 1)
+}

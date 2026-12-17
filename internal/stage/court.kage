@@ -1,0 +1,153 @@
+//kage:unit pixels
+
+// Paints the ground: surface, lines, shadows, ball marks and the guides for the players.
+package main
+
+var Centre vec2 // pixels
+var Origin vec2 // court position under the centre
+var DX vec2     // court metres per pixel to the right
+var DY vec2     // and down
+var Time float
+var Px float // metres per pixel
+var Kind float
+var HalfW float
+var Excite float
+var Inner vec3
+var Outer vec3
+var Ground vec3
+var LineCol vec3
+var SunCol vec3
+var Sky vec3
+var Rings [4]vec4 // x, z, meter
+var RingCol [4]vec4
+var Marker vec4 // x, z, radius
+var MarkerCol vec4
+var Box vec4 // centre and half size
+var BoxA float
+var Marks [8]vec4 // x, z, strength
+
+func hash(p vec2) float {
+	q := fract(p * vec2(123.34, 345.45))
+	q += dot(q, q+34.345)
+	return fract(q.x * q.y)
+}
+func noise(p vec2) float {
+	i := floor(p)
+	f := fract(p)
+	f = f * f * (3 - 2*f)
+	return mix(mix(hash(i), hash(i+vec2(1, 0)), f.x), mix(hash(i+vec2(0, 1)), hash(i+vec2(1, 1)), f.x), f.y)
+}
+func line(d, hw float) float    { return 1 - smoothstep(hw-Px, hw+Px, abs(d)) }
+func below(v, edge float) float { return 1 - smoothstep(edge-Px, edge+Px, v) }
+
+func shadow(w vec2) float {
+	p := (w+vec2(16, 22))*32 - 0.5
+	i := floor(p) + 0.5
+	f := fract(p)
+	o := imageSrc0Origin()
+	a := mix(imageSrc0At(o+i).r, imageSrc0At(o+i+vec2(1, 0)).r, f.x)
+	b := mix(imageSrc0At(o+i+vec2(0, 1)).r, imageSrc0At(o+i+vec2(1, 1)).r, f.x)
+	return mix(a, b, f.y)
+}
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	d := dst.xy - imageDstOrigin() - Centre
+	w := Origin + DX*d.x + DY*d.y
+	a := abs(w)
+	inCourt := below(a.x, 5.485) * below(a.y, 11.885)
+	arena := below(a.x, 12.9) * below(a.y, 19.3)
+	c := mix(Ground, mix(Outer, Inner, inCourt), arena)
+	n := noise(w*1.4)*0.6 + noise(w*4.1+7)*0.4
+
+	if Kind < 0.5 { // hard
+		c *= 0.95 + 0.10*n + 0.03*hash(floor(w*24))
+	} else if Kind < 1.5 { // clay
+		sweep := noise(vec2(w.x*0.6+n, w.y*9))
+		c *= 0.86 + 0.16*n + 0.10*sweep + 0.06*hash(floor(w*30))
+	} else if Kind < 2.5 { // grass
+		s0 := step(0.5, fract(w.y/3.96+0.25))
+		s1 := step(0.5, fract(w.x/3.66+0.25))
+		c *= mix(0.90+0.14*s0, 0.90+0.07*(s0+s1), 1-inCourt)
+		c *= 0.90 + 0.16*noise(w*vec2(16, 7)) + 0.05*n
+		e := (a.y - 11.9) / 0.9
+		worn := exp(-e*e) * below(a.x, 3.6) * smoothstep(0.35, 0.75, n+0.18)
+		c = mix(c, vec3(0.62, 0.54, 0.30), worn*0.45)
+	} else { // neon
+		g := abs(fract(w+0.5) - 0.5)
+		grid := 1 - smoothstep(0, 0.03+Px, min(g.x, g.y))
+		wave := 0.5 + 0.5*sin(length(w)*0.9-Time*2.4)
+		c += vec3(1, 0.22, 0.85) * grid * (1 - inCourt) * arena * (0.16 + 0.34*wave + 0.5*Excite)
+		c *= 0.95 + 0.12*n
+		c += Inner * 0.5 * inCourt * exp(-a.y*a.y*0.02)
+	}
+
+	// Court lines. The tramlines are dimmed in singles.
+	const hw = 0.055
+	tram := 1.0
+	if HalfW < 5 {
+		tram = 0.45
+	}
+	l := line(a.y-11.885, hw*1.3) * below(a.x, 5.485+hw) * mix(1, tram, smoothstep(4.1, 4.2, a.x))
+	l = max(l, line(a.x-5.485, hw)*below(a.y, 11.885+hw)*tram)
+	l = max(l, line(a.x-4.115, hw)*below(a.y, 11.885+hw))
+	l = max(l, line(a.y-6.4, hw)*below(a.x, 4.115))
+	l = max(l, line(a.x, hw)*below(a.y, 6.4))
+	l = max(l, line(a.x, hw)*below(a.y, 11.885)*(1-below(a.y, 11.6)))
+	if Kind > 0.5 && Kind < 2.5 {
+		l *= 0.80 + 0.20*smoothstep(0.2, 0.5, n)
+	}
+	c = mix(c, LineCol, l*0.95)
+
+	for i := 0; i < 8; i++ {
+		m := (1 - smoothstep(0.08, 0.17, length((w-Marks[i].xy)*vec2(1, 0.62)))) * Marks[i].z
+		if Kind > 2.5 {
+			c = mix(c, vec3(1, 0.5, 1), m)
+		} else {
+			c = mix(c, c*0.62, m)
+		}
+	}
+
+	// Light and shadow.
+	s := 0.0
+	if a.x < 15.9 && a.y < 21.9 {
+		s = shadow(w)
+	}
+	light := Sky*0.75 + SunCol*0.86*(1-s*0.82)
+	lin := c * c
+	if Kind > 2.5 {
+		light = light*0.8 + 0.2
+		lin += LineCol * LineCol * l * 0.9
+	}
+	lin *= light * (1 - 0.28*smoothstep(9, 24, length(w*vec2(1, 0.75))))
+	lin *= mix(0.45, 1, arena)
+
+	// The service box to aim for.
+	if BoxA > 0 {
+		q := abs(w-Box.xy) - Box.zw
+		stripe := smoothstep(0.4, 0.6, 0.5+0.5*sin((w.x+w.y)*5-Time*5))
+		lin += vec3(1, 0.9, 0.35) * below(max(q.x, q.y), 0) * BoxA * (0.06 + 0.10*stripe)
+	}
+	// Where the ball will land.
+	if Marker.z > 0 {
+		r := length(w - Marker.xy)
+		lin = mix(lin, MarkerCol.rgb*1.6, min(line(r-Marker.z, 0.055)+line(r, 0.09), 1)*MarkerCol.a)
+	}
+	// Rings under people, with a golden arc for the super meter.
+	for i := 0; i < 4; i++ {
+		if RingCol[i].a <= 0 {
+			continue
+		}
+		q := w - Rings[i].xy
+		r := length(q)
+		if r > 1.1 {
+			continue
+		}
+		full := step(0.999, Rings[i].z)
+		pulse := 0.5 + 0.5*sin(Time*10)
+		lin = mix(lin, RingCol[i].rgb*0.9, below(r, 0.66)*0.22)
+		lin = mix(lin, RingCol[i].rgb*1.1, line(r-0.70, 0.045))
+		arc := step(fract(atan2(q.x, q.y)/6.28318+0.5), Rings[i].z) * line(r-0.86, 0.055)
+		lin = mix(lin, mix(vec3(1, 0.75, 0.15), vec3(2.2, 1.5, 0.5), full*pulse), arc)
+	}
+	return vec4(clamp(sqrt(max(lin, vec3(0))), 0, 1), 1)
+}

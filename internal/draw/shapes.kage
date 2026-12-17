@@ -1,0 +1,49 @@
+//kage:unit pixels
+
+// Draws rounded solids: every quad is a capsule, sphere or ellipsoid seen from the camera,
+// and the surface direction needed for lighting is worked out for each pixel.
+package main
+
+var Sun vec3 // all directions are in view space: right, up, towards the viewer
+var Up vec3
+var SunCol vec3
+var Sky vec3
+var Bounce vec3
+var Soft float // edge width in pixels; wide for shadows
+
+func Fragment(dst vec4, src vec2, color vec4, custom vec4) vec4 {
+	// custom: position along and across the axis, axis length (in radii), end radius + 10 if glowing
+	glow := step(5, custom.w)
+	k := custom.w - glow*10
+	h := 0.0
+	if custom.z > 0.0001 {
+		h = clamp(custom.x/custom.z, 0, 1)
+	}
+	r := mix(1, k, h)
+	q := vec2(custom.x-h*custom.z, custom.y) / r
+	d := length(q)
+	cover := clamp((1-d)/(max(fwidth(d), 0.0001)*Soft)+0.5, 0, 1)
+	if cover <= 0 {
+		discard()
+	}
+	alpha := cover * color.a
+	if glow > 0.5 {
+		return vec4(color.rgb*alpha, alpha)
+	}
+	// src is the axis direction on screen; its length carries the tilt towards the viewer.
+	l := length(src)
+	dir := src / max(l, 0.001)
+	tilt := clamp(l-2, -1, 1)
+	z := sqrt(max(0, 1-d*d))
+	along := q.x - z*tilt
+	n := normalize(vec3(dir.x*along-dir.y*q.y, dir.y*along+dir.x*q.y, z*sqrt(1-tilt*tilt)+0.001))
+
+	c := color.rgb * color.rgb
+	key := smoothstep(-0.12, 0.75, dot(n, Sun))
+	ny := dot(n, Up)
+	amb := mix(Bounce, Sky, ny*0.5+0.5)
+	rim := pow(1-n.z, 3) * (0.35 + 0.65*max(ny, 0))
+	spec := pow(max(reflect(-Sun, n).z, 0), 24)
+	lit := c*(amb*0.95+SunCol*key*1.15) + Sky*rim*0.45 + SunCol*spec*0.10
+	return vec4(sqrt(max(lit, vec3(0)))*alpha, alpha)
+}

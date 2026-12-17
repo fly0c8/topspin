@@ -1,0 +1,9 @@
+//kage:unit pixels
+
+// Keeps only what is bright enough to glow.
+package main
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	c := imageSrc0At(src).rgb
+	return vec4(c*smoothstep(0.80, 1.0, max(c.r, max(c.g, c.b))), 1)
+}

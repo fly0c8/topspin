@@ -1,0 +1,12 @@
+//kage:unit pixels
+
+// Rounded rectangle with smooth edges. custom holds the position from the centre and the
+// half size, src.x the corner radius.
+package main
+
+func Fragment(dst vec4, src vec2, color vec4, custom vec4) vec4 {
+	q := abs(custom.xy) - custom.zw + src.x
+	d := length(max(q, vec2(0))) + min(max(q.x, q.y), 0) - src.x
+	a := clamp(0.5-d, 0, 1) * color.a
+	return vec4(color.rgb*a, a)
+}

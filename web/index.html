@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topspin</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0820; overflow: hidden; }
+  #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 18px; text-align: center;
+    font: 600 18px/1.4 system-ui, sans-serif; color: #bfe9ff; }
+  #load b { font-size: 64px; letter-spacing: 2px; line-height: 1;
+    background: linear-gradient(#fff6c8, #ffd23e, #ff8a1e, #e8352e, #a01a6a); background-clip: text; -webkit-background-clip: text; color: transparent; }
+</style>
+</head>
+<body>
+<div id="load"><b>TOPSPIN</b><span id="msg">Loading&hellip;</span></div>
+<script src="wasm_exec.js"></script>
+<script>
+(async () => {
+  const msg = document.getElementById("msg");
+  try {
+    const go = new Go();
+    const file = await fetch("topspin.wasm");
+    if (!file.ok) throw new Error("topspin.wasm: " + file.status);
+    const { instance } = await WebAssembly.instantiate(await file.arrayBuffer(), go.importObject);
+    document.getElementById("load").remove();
+    await go.run(instance);
+  } catch (e) {
+    console.error(e);
+    msg.textContent = "The game could not start: " + e.message;
+  }
+})();
+</script>
+</body>
+</html>

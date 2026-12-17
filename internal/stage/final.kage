@@ -1,0 +1,24 @@
+//kage:unit pixels
+
+// Colour grading, vignette and the optional cathode-ray look.
+package main
+
+var Grade vec4
+var CRT float
+var Lines float
+var Flash float
+var Dim float
+
+func Fragment(dst vec4, src vec2, color vec4) vec4 {
+	uv := (src - imageSrc0Origin()) / imageSrc0Size()
+	c := imageSrc0At(src).rgb * Grade.rgb
+	l := dot(c, vec3(0.3, 0.59, 0.11))
+	c = mix(vec3(l), c, Grade.a) + Flash
+	v := uv - 0.5
+	c *= 1 - dot(v, v)*0.42
+	c = mix(c, c*vec3(0.30, 0.26, 0.48), Dim)
+	if CRT > 0.5 {
+		c *= 0.80 + 0.26*(0.5+0.5*cos(uv.y*Lines*6.28318))
+	}
+	return vec4(clamp(c, 0, 1), 1)
+}
