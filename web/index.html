@@ -37,6 +37,8 @@
       load.remove();
     };
     for (const e of ["pointerup", "keyup", "touchend"]) document.addEventListener(e, start);
+    // The homepage links here with ?play: the visitor has already clicked, so skip this screen.
+    if (new URLSearchParams(location.search).has("play")) start();
     await go.run(instance);
   } catch (e) {
     console.error(e);
